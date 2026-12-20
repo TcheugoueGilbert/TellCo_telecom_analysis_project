@@ -1,0 +1,68 @@
+# TellCo analytics stack: PostgreSQL feature store + MLflow tracking + batch pipeline + dashboard.
+#   docker compose up --build            # first run: loads data/telecom.sql, then serves the dashboard
+# Credentials below are for LOCAL use only - override them through a .env file (see .env.example).
+services:
+  postgres:
+    image: postgres:14
+    environment:
+      POSTGRES_DB: ${DB_NAME:-tellco_db}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/00-mlflow-database.sql:/docker-entrypoint-initdb.d/00-mlflow-database.sql:ro
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-tellco_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [tellco_network]
+
+  mlflow:
+    build: {context: ., target: base}
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/mlflow_db
+      --artifacts-destination /mlflow/artifacts --serve-artifacts
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres: {condition: service_healthy}
+    volumes:
+      - mlflow_data:/mlflow
+    networks: [tellco_network]
+
+  pipeline:
+    build: {context: ., target: pipeline}
+    environment:
+      DB_CONNECTION_STRING: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-tellco_db}
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes:
+      - ./data:/app/data:ro
+      - ./outputs:/app/outputs
+    depends_on:
+      postgres: {condition: service_healthy}
+      mlflow: {condition: service_started}
+    restart: "no"
+    networks: [tellco_network]
+
+  dashboard:
+    build: {context: ., target: dashboard}
+    environment:
+      DB_CONNECTION_STRING: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-tellco_db}
+    ports:
+      - "8501:8501"
+    depends_on:
+      pipeline: {condition: service_completed_successfully}
+    networks: [tellco_network]
+
+networks:
+  tellco_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  mlflow_data:

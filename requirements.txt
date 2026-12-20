@@ -1,0 +1,14 @@
+# Runtime dependencies (tested with the versions in the comments, Python 3.12)
+pandas>=2.0          # 3.0.2
+numpy>=1.24          # 2.x
+scikit-learn>=1.3    # 1.8.0
+sqlalchemy>=2.0
+psycopg2-binary>=2.9 # PostgreSQL driver
+pymysql>=1.1         # optional MySQL driver (Task 5.6 export)
+mlflow>=2.4          # experiment tracking (sqlite / postgres backend)
+streamlit>=1.25      # 1.66.0
+plotly>=5.15
+matplotlib>=3.7      # static figures
+python-dotenv>=1.0
+pyyaml>=6.0
+psutil>=5.9

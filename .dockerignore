@@ -1,0 +1,14 @@
+.git
+.github
+data
+outputs
+mlruns
+*.db
+.env
+__pycache__
+*.pyc
+.pytest_cache
+.coverage
+docs
+tests
+*.docx
